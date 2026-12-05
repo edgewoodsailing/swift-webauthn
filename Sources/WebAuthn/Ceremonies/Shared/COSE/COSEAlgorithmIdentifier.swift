@@ -11,12 +11,18 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Foundation
 import Crypto
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 /// COSEAlgorithmIdentifier From §5.10.5. A number identifying a cryptographic algorithm. The algorithm
 /// identifiers SHOULD be values registered in the IANA COSE Algorithms registry
 /// [https://www.w3.org/TR/webauthn/#biblio-iana-cose-algs-reg], for instance, -7 for "ES256" and -257 for "RS256".
+@nonexhaustive
 public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codable, Sendable {
     /// AlgES256 ECDSA with SHA-256
     case algES256 = -7
@@ -24,7 +30,7 @@ public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codabl
     case algES384 = -35
     /// AlgES512 ECDSA with SHA-512
     case algES512 = -36
-    
+
     /// AlgRS1 RSASSA-PKCS1-v1_5 with SHA-1
     case algRS1 = -65535
     /// AlgRS256 RSASSA-PKCS1-v1_5 with SHA-256
@@ -41,7 +47,7 @@ public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codabl
     case algPS512 = -39
     // /// AlgEdDSA EdDSA
     // case algEdDSA = -8
-    
+
     func hashAndCompare(data: Data, to compareHash: Data) -> Bool {
         switch self {
         case .algES256, .algRS256, .algPS256:

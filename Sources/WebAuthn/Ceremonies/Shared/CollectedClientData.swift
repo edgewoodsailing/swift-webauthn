@@ -11,7 +11,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// A parsed version of the `clientDataJSON` received from the authenticator. The `clientDataJSON` is a
 /// representation of the options we passed to the WebAuthn API (`.get()`/ `.create()`).
@@ -27,7 +31,7 @@ public struct CollectedClientData: Codable, Hashable, Sendable {
         public init(_ rawValue: String) {
             self.rawValue = rawValue
         }
-        
+
         public static let create: Self = "webauthn.create"
         public static let assert: Self = "webauthn.get"
     }

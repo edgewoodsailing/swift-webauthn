@@ -11,9 +11,16 @@
 //
 //===----------------------------------------------------------------------===//
 
-@testable import WebAuthn
+import CBOR
 import Testing
-import SwiftCBOR
+
+@testable import WebAuthn
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 struct WebAuthnManagerRegistrationTests {
     var webAuthnManager: WebAuthnManager!
@@ -32,9 +39,30 @@ struct WebAuthnManagerRegistrationTests {
         webAuthnManager = .init(configuration: configuration, challengeGenerator: .mock(generate: challenge))
     }
 
+    @Test
+    func registrationCredentialIsCodable() async throws {
+        let json = """
+            {
+              "type": "public-key",
+              "rawId": "AQEBAQEBAQEBAQ",
+              "response": {
+                "clientDataJSON": "eyJyYW5kb21PdGhlcktleSI6IjEyMyIsInR5cGUiOiJ3ZWJhdXRobi5jcmVhdGUiLCJjcm9zc09yaWdpbiI6ZmFsc2UsIm9yaWdpbiI6Imh0dHBzOlwvXC9leGFtcGxlLmNvbSIsImNoYWxsZW5nZSI6IkFBQUFBQUEifQ",
+                "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YViFo3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUdFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQGlAQIDJiABIVggliG0CSKktS9RPBtmebjUj4EBmXLH88ZNbIVt405FpkUiWCBmNzEq_grpor7Ai89GEeDpCB5vEgMRqJhmBdXTtLJI-A"
+              },
+              "id": "AQEBAQEBAQEBAQ"
+            }
+            """.utf8
+        let sut = try JSONDecoder().decode(RegistrationCredential.self, from: Data(json))
+        let data = try JSONEncoder().encode(sut)
+
+        #expect(throws: Never.self, "All RegistrationCredential's properties were encoded") {
+            try JSONDecoder().decode(RegistrationCredential.self, from: data)
+        }
+    }
+
     // MARK: - beginRegistration()
     @Test
-    func beginRegistrationReturns()  {
+    func beginRegistrationReturns() {
         let user = PublicKeyCredentialUserEntity.mock
         let publicKeyCredentialParameter = PublicKeyCredentialParameters(type: .publicKey, alg: .algES256)
         let options = webAuthnManager.beginRegistration(
@@ -52,7 +80,7 @@ struct WebAuthnManagerRegistrationTests {
     }
 
     // MARK: - finishRegistration()
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -67,7 +95,7 @@ struct WebAuthnManagerRegistrationTests {
             )
         }
     }
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -83,7 +111,7 @@ struct WebAuthnManagerRegistrationTests {
             )
         }
     }
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -99,7 +127,7 @@ struct WebAuthnManagerRegistrationTests {
             )
         }
     }
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -125,7 +153,7 @@ struct WebAuthnManagerRegistrationTests {
             )
         }
     }
-    
+
     @Test
     func finishRegistrationFailsIfAttestationObjectIsNotBase64() async throws {
         await #expect(throws: WebAuthnError.invalidAttestationObject) {
@@ -197,14 +225,17 @@ struct WebAuthnManagerRegistrationTests {
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
     ])
-    func finishRegistrationFailsIfAttestedCredentialDataFlagIsSetButThereIsNoCredentialData(keyConfiguration: TestKeyConfiguration) async throws {
+    func finishRegistrationFailsIfAttestedCredentialDataFlagIsSetButThereIsNoCredentialData(keyConfiguration: TestKeyConfiguration)
+        async throws
+    {
         await #expect(throws: WebAuthnError.attestedCredentialDataMissing) {
             try await finishRegistration(
                 attestationObject: keyConfiguration.attestationObjectBuilder
-                    .authData { $0
-                        .flags(0b01000001)
-                        .noAttestedCredentialData()
-                        .noExtensionData()
+                    .authData {
+                        $0
+                            .flags(0b01000001)
+                            .noAttestedCredentialData()
+                            .noExtensionData()
                     }
                     .build()
                     .cborEncoded
@@ -216,13 +247,16 @@ struct WebAuthnManagerRegistrationTests {
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
     ])
-    func finishRegistrationFailsIfAttestedCredentialDataFlagIsNotSetButThereIsCredentialData(keyConfiguration: TestKeyConfiguration) async throws {
+    func finishRegistrationFailsIfAttestedCredentialDataFlagIsNotSetButThereIsCredentialData(keyConfiguration: TestKeyConfiguration)
+        async throws
+    {
         await #expect(throws: WebAuthnError.attestedCredentialFlagNotSet) {
             try await finishRegistration(
                 attestationObject: keyConfiguration.attestationObjectBuilder
-                    .authData { $0
-                        .flags(0b00000001)
-                        .attestedCredData(credentialPublicKey: [])
+                    .authData {
+                        $0
+                            .flags(0b00000001)
+                            .attestedCredData(credentialPublicKey: [])
                     }
                     .build()
                     .cborEncoded
@@ -253,13 +287,14 @@ struct WebAuthnManagerRegistrationTests {
         await #expect(throws: WebAuthnError.credentialIDTooShort) {
             try await finishRegistration(
                 attestationObject: keyConfiguration.attestationObjectBuilder
-                    .authData { $0
-                        .attestedCredData(
-                            credentialIDLength: [0b00000000, 0b00000010], // we expect length = 2
-                            credentialID: [255], // but only get length = 1
-                            credentialPublicKey: []
-                        )
-                        .noExtensionData()
+                    .authData {
+                        $0
+                            .attestedCredData(
+                                credentialIDLength: [0b00000000, 0b00000010],  // we expect length = 2
+                                credentialID: [255],  // but only get length = 1
+                                credentialPublicKey: []
+                            )
+                            .noExtensionData()
                     }
                     .build()
                     .cborEncoded
@@ -342,7 +377,7 @@ struct WebAuthnManagerRegistrationTests {
             )
         }
     }
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -351,27 +386,29 @@ struct WebAuthnManagerRegistrationTests {
         /// This should succeed as it's on the border of being acceptable
         _ = try await finishRegistration(
             attestationObject: keyConfiguration.attestationObjectBuilder
-                .authData { $0
-                    .attestedCredData(
-                        credentialIDLength: [0b000_00011, 0b1111_1111],
-                        credentialID: Array(repeating: 0, count: 1023),
-                        credentialPublicKey: keyConfiguration.credentialPublicKey
-                    )
+                .authData {
+                    $0
+                        .attestedCredData(
+                            credentialIDLength: [0b000_00011, 0b1111_1111],
+                            credentialID: Array(repeating: 0, count: 1023),
+                            credentialPublicKey: keyConfiguration.credentialPublicKey
+                        )
                 }
                 .build()
                 .cborEncoded
         )
-        
+
         /// While this one should throw
         await #expect(throws: WebAuthnError.credentialIDTooLong) {
             try await finishRegistration(
                 attestationObject: keyConfiguration.attestationObjectBuilder
-                    .authData { $0
-                        .attestedCredData(
-                            credentialIDLength: [0b000_00100, 0b0000_0000],
-                            credentialID: Array(repeating: 0, count: 1024),
-                            credentialPublicKey: keyConfiguration.credentialPublicKey
-                        )
+                    .authData {
+                        $0
+                            .attestedCredData(
+                                credentialIDLength: [0b000_00100, 0b0000_0000],
+                                credentialID: Array(repeating: 0, count: 1024),
+                                credentialPublicKey: keyConfiguration.credentialPublicKey
+                            )
                     }
                     .build()
                     .cborEncoded
@@ -402,7 +439,7 @@ struct WebAuthnManagerRegistrationTests {
         #expect(credential.id == credentialID.base64EncodedString().asString())
         #expect(credential.publicKey == credentialPublicKey)
     }
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -431,16 +468,16 @@ struct WebAuthnManagerRegistrationTests {
         #expect(credential.aaguid != nil)
         #expect(credential.aaguid?.id == testAAGUID.id)
         #expect(credential.aaguid?.bytes == testAAGUID.bytes)
-        
+
         // Test that credential.attestationObject.aaguid returns the same value
         #expect(credential.attestationObject.aaguid != nil)
         #expect(credential.attestationObject.aaguid?.id == testAAGUID.id)
         #expect(credential.attestationObject.aaguid?.bytes == testAAGUID.bytes)
-        
+
         // Verify they return the same value
         #expect(credential.aaguid == credential.attestationObject.aaguid)
     }
-    
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -450,7 +487,7 @@ struct WebAuthnManagerRegistrationTests {
         let credentialID: [UInt8] = [0, 1, 0, 1, 0, 1]
         let credentialPublicKey: [UInt8] = keyConfiguration.credentialPublicKey
         let authData = keyConfiguration.authDataBuilder
-            .attestedCredData(credentialPublicKey: credentialPublicKey) // Uses .anonymous by default
+            .attestedCredData(credentialPublicKey: credentialPublicKey)  // Uses .anonymous by default
             .noExtensionData()
         let attestationObject = keyConfiguration.attestationObjectBuilder
             .authData(authData)
@@ -467,7 +504,48 @@ struct WebAuthnManagerRegistrationTests {
         #expect(credential.aaguid == .anonymous)
         #expect(credential.aaguid?.bytes == Array(repeating: 0, count: 16))
     }
-    
+
+    // A credential public key consisting of the single byte 0x04 used to crash
+    // the relying party. CBOR reads 0x04 as the integer 4, so the key "decoded",
+    // and a branch meant for raw U2F keys then sliced bytes 1...65 out of a
+    // one-byte array. It must be rejected with an error instead.
+    @Test(arguments: [
+        TestKeyConfiguration.ecdsa,
+        TestKeyConfiguration.rsa,
+    ])
+    func finishRegistrationRejectsOneByteCredentialPublicKey(keyConfiguration: TestKeyConfiguration) async throws {
+        await #expect(throws: WebAuthnError.invalidKeyType) {
+            try await finishRegistration(
+                attestationObject: keyConfiguration.attestationObjectBuilder
+                    .authData { $0.attestedCredData(credentialPublicKey: [0x04]) }
+                    .build()
+                    .cborEncoded
+            )
+        }
+    }
+
+    // The attestation object from the input the registration fuzz target saved
+    // when it found that crash (crash-7ec20b87e8874653d7eab00fd3fbfc0c1cb6b140,
+    // minus the 2 trailing bytes the harness spends choosing the ceremony type
+    // and origin). The file is named for the input as found, before it was
+    // translated to swift-fuzz 1.0's layout, which spends 14 fewer bytes on
+    // those choices. It is the `extensions` seed with the credential public key's
+    // first byte changed from 0xa5 to 0x04. Because the extension-data flag is
+    // set, the rest of the original key is accepted as extension data, so a
+    // one-byte change was enough to reach the crash.
+    @Test
+    func finishRegistrationRejectsFuzzerCrash7ec20b87() async throws {
+        let attestationObject = """
+            a363666d74646e6f6e656761747453746d74a06861757468446174615895a379a6f6eeafb9a55e378c118034e2751e68
+            2fab9f2d30ab13d2125586ce1947c10000000000000000000000000000000000000000001041414141414141fbfbfbfb
+            fbfbfbfb05040402fbfb565656565656565656565656575656fb0b0c0d0e0f101112131415161718191a1b1c1d1e1f22
+            5820202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3fa0
+            """.filter { !$0.isWhitespace }.hexadecimal!
+        await #expect(throws: WebAuthnError.invalidKeyType) {
+            try await finishRegistration(attestationObject: attestationObject)
+        }
+    }
+
     @Test
     func finishRegistrationFuzzying() async throws {
         for _ in 1...50 {

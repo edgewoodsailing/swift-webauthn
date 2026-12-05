@@ -11,8 +11,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Foundation
 import WebAuthn
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 struct TestClientDataJSON: Encodable {
     var type = "webauthn.create"

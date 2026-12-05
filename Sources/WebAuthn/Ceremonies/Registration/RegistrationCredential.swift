@@ -11,8 +11,13 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Foundation
 import Crypto
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 /// The unprocessed response received from `navigator.credentials.create()`.
 ///
@@ -29,6 +34,13 @@ public struct RegistrationCredential: Sendable {
 
     /// The attestation response from the authenticator.
     public let attestationResponse: AuthenticatorAttestationResponse
+
+    public init(id: URLEncodedBase64, type: CredentialType, rawID: [UInt8], attestationResponse: AuthenticatorAttestationResponse) {
+        self.id = id
+        self.type = type
+        self.rawID = rawID
+        self.attestationResponse = attestationResponse
+    }
 }
 
 extension RegistrationCredential: Codable {
@@ -52,10 +64,10 @@ extension RegistrationCredential: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
 
         try container.encode(id, forKey: .id)
+        try container.encode(type, forKey: .type)
         try container.encode(rawID.base64URLEncodedString(), forKey: .rawID)
         try container.encode(attestationResponse, forKey: .attestationResponse)
     }
-
 
     private enum CodingKeys: String, CodingKey {
         case id
@@ -79,7 +91,7 @@ struct ParsedCredentialCreationResponse {
         id = rawResponse.id
         rawID = Data(rawResponse.rawID)
 
-        guard rawResponse.type == .publicKey 
+        guard rawResponse.type == .publicKey
         else { throw WebAuthnError.invalidCredentialCreationType }
         type = rawResponse.type
 

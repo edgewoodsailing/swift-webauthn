@@ -11,9 +11,15 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Foundation
 import Testing
+
 @testable import WebAuthn
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 struct HelpersTests {
     @Test

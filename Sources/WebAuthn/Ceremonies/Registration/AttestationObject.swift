@@ -11,9 +11,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Foundation
+import CBOR
 import Crypto
-@preconcurrency import SwiftCBOR
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 /// Contains the cryptographic attestation that a new key pair was created by that authenticator.
 public struct AttestationObject: Sendable {

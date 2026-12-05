@@ -11,9 +11,14 @@
 //
 //===----------------------------------------------------------------------===//
 
-import Foundation
+import CBOR
 import Crypto
-import SwiftCBOR
+
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 
 /// Data created and/ or used by the authenticator during authentication/ registration.
 /// The data contains, for example, whether a user was present or verified.
@@ -49,7 +54,7 @@ extension AuthenticatorData {
             let (data, length) = try Self.parseAttestedData(bytes)
             attestedCredentialData = data
             remainingCount -= length
-        // For assertion signatures, the AT flag MUST NOT be set and the attestedCredentialData MUST NOT be included.
+            // For assertion signatures, the AT flag MUST NOT be set and the attestedCredentialData MUST NOT be included.
         } else {
             if !flags.extensionDataIncluded && bytes.count != minAuthDataLength {
                 throw .attestedCredentialFlagNotSet
@@ -87,28 +92,26 @@ extension AuthenticatorData {
         else { throw .attestedCredentialDataMissing }
 
         /// **credentialIdLength** (2): Byte length L of credentialId, 16-bit unsigned big-endian integer. Value MUST be ≤ 1023.
-        let idLengthBytes = data[53..<55]  // Length is 2 bytes
-        let idLengthData = Data(idLengthBytes)
-        let idLength = UInt16(bigEndianBytes: idLengthData)
+        let idLength = UInt16(bigEndianBytes: data[53..<55])  // 2-byte big-endian length
 
         guard idLength <= 1023
         else { throw .credentialIDTooLong }
 
         let credentialIDEndIndex = Int(idLength) + 55
-        guard data.count >= credentialIDEndIndex 
+        guard data.count >= credentialIDEndIndex
         else { throw .credentialIDTooShort }
 
         /// **credentialId** (L): Credential ID
         let credentialID = data[55..<credentialIDEndIndex]
 
         /// **credentialPublicKey** (variable): The credential public key encoded in `COSE_Key` format, as defined in [Section 7](https://tools.ietf.org/html/rfc9052#section-7) of [RFC9052], using the CTAP2 canonical CBOR encoding form.
-        /// Assuming valid CBOR, verify the public key's length by decoding the next CBOR item, and checking how much data is left on the stream.
-        let inputStream = ByteInputStream(data[credentialIDEndIndex...])
+        /// Assuming valid CBOR, verify the public key's length by decoding the next CBOR item and checking how many bytes it consumed.
+        let publicKeyLength: Int
         do {
-            let decoder = CBORDecoder(stream: inputStream, options: CBOROptions(maximumDepth: 16))
-            _ = try decoder.decodeItem()
+            let (_, bytesConsumed) = try CBOR.decodeFirst(data[credentialIDEndIndex...], options: CBORDecodingOptions(maximumDepth: 16))
+            publicKeyLength = bytesConsumed
         } catch { throw .invalidPublicKeyLength }
-        let publicKeyBytes = data[credentialIDEndIndex..<(data.count - inputStream.remainingBytes)]
+        let publicKeyBytes = data[credentialIDEndIndex..<(credentialIDEndIndex + publicKeyLength)]
 
         let data = AttestedCredentialData(
             authenticatorAttestationGUID: aaguid,
@@ -120,29 +123,5 @@ extension AuthenticatorData {
         let length = AAGUID.size + 2 + data.credentialID.count + data.publicKey.count
 
         return (data, length)
-    }
-}
-
-/// A helper type to determine how many bytes were consumed when decoding CBOR items.
-class ByteInputStream: CBORInputStream {
-    private var slice : ArraySlice<UInt8>
-    
-    init(_ slice: ArraySlice<UInt8>) {
-        self.slice = slice
-    }
-    
-    /// The remaining bytes in the original data buffer.
-    var remainingBytes: Int { slice.count }
-    
-    func popByte() throws(CBORError) -> UInt8 {
-        if slice.count < 1 { throw .unfinishedSequence }
-        return slice.removeFirst()
-    }
-    
-    func popBytes(_ n: Int) throws(CBORError) -> ArraySlice<UInt8> {
-        if slice.count < n { throw .unfinishedSequence }
-        let result = slice.prefix(n)
-        slice = slice.dropFirst(n)
-        return result
     }
 }

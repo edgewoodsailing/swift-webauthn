@@ -11,7 +11,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// On successful authentication, this structure contains a summary of the authentication flow
 public struct VerifiedAuthentication: Sendable {
@@ -20,7 +24,7 @@ public struct VerifiedAuthentication: Sendable {
         public init(_ rawValue: String) {
             self.rawValue = rawValue
         }
-        
+
         public static let singleDevice: Self = "single_device"
         public static let multiDevice: Self = "multi_device"
     }

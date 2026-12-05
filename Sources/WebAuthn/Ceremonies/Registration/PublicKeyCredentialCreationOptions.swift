@@ -11,7 +11,11 @@
 //
 //===----------------------------------------------------------------------===//
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// The `PublicKeyCredentialCreationOptions` gets passed to the WebAuthn API (`navigator.credentials.create()`)
 ///
@@ -28,7 +32,7 @@ public struct PublicKeyCredentialCreationOptions: Sendable {
     ///
     /// - SeeAlso: See ``unsafeSetChallenge(_:)`` for updating the challenge.
     public private(set) var challenge: [UInt8]
-    
+
     /// Unsafely change the challenge that will be delivered to the client.
     ///
     /// - Warning: Although the challenge can be changed, doing so is not recommended and can lead to an insecure implementation of the WebAuthn protocol.
@@ -53,6 +57,9 @@ public struct PublicKeyCredentialCreationOptions: Sendable {
     /// Sets the Relying Party's preference for attestation conveyance. At the time of writing only ``AttestationConveyancePreference/none`` is supported.
     public var attestation: AttestationConveyancePreference
 
+    /// A dictionary describing the Relying Party's requirements regarding authenticator attributes.
+    public var authenticatorSelection: AuthenticatorSelection?
+
     /// Initialize a credential creation options dictionary directly.
     ///
     /// - Warning: Manually initializing options dictionaries can easily lead to insecure implementations of the WebAuthn protocol. Whenever possible, create an options dictionary using ``WebAuthnManager/beginRegistration(user:timeout:attestation:publicKeyCredentialParameters:)`` instead.
@@ -64,13 +71,15 @@ public struct PublicKeyCredentialCreationOptions: Sendable {
     ///   - publicKeyCredentialParameters: A list of key types and signature algorithms the Relying Party supports. Ordered from most preferred to least preferred.
     ///   - timeout: A time, in seconds, that the caller is willing to wait for the call to complete. This is treated as a hint, and may be overridden by the client.
     ///   - attestation: Sets the Relying Party's preference for attestation conveyance. At the time of writing only `none` is supported.
+    ///   - authenticatorSelection: A dictionary describing the Relying Party's requirements regarding authenticator attributes.
     public init(
         challenge: [UInt8],
         user: PublicKeyCredentialUserEntity,
         relyingParty: PublicKeyCredentialRelyingPartyEntity,
         publicKeyCredentialParameters: [PublicKeyCredentialParameters],
         timeout: Duration?,
-        attestation: AttestationConveyancePreference
+        attestation: AttestationConveyancePreference,
+        authenticatorSelection: AuthenticatorSelection? = nil
     ) {
         self.challenge = challenge
         self.user = user
@@ -78,21 +87,24 @@ public struct PublicKeyCredentialCreationOptions: Sendable {
         self.publicKeyCredentialParameters = publicKeyCredentialParameters
         self.timeout = timeout
         self.attestation = attestation
+        self.authenticatorSelection = authenticatorSelection
     }
 }
 
 extension PublicKeyCredentialCreationOptions: Codable {
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        
+
         self.challenge = try values.decodeBytesFromURLEncodedBase64(forKey: .challenge)
         self.user = try values.decode(PublicKeyCredentialUserEntity.self, forKey: .user)
         self.relyingParty = try values.decode(PublicKeyCredentialRelyingPartyEntity.self, forKey: .relyingParty)
-        self.publicKeyCredentialParameters =  try values.decode([PublicKeyCredentialParameters].self, forKey: .publicKeyCredentialParameters)
+        self.publicKeyCredentialParameters = try values.decode([PublicKeyCredentialParameters].self, forKey: .publicKeyCredentialParameters)
         if let timeout = try values.decodeIfPresent(UInt32.self, forKey: .timeout) {
             self.timeout = .milliseconds(timeout)
         }
         self.attestation = try values.decode(AttestationConveyancePreference.self, forKey: .attestation)
+        self.authenticatorSelection = try values.decodeIfPresent(
+            AuthenticatorSelection.self, forKey: .authenticatorSelection)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -104,6 +116,7 @@ extension PublicKeyCredentialCreationOptions: Codable {
         try container.encode(publicKeyCredentialParameters, forKey: .publicKeyCredentialParameters)
         try container.encodeIfPresent(timeout?.milliseconds, forKey: .timeout)
         try container.encode(attestation, forKey: .attestation)
+        try container.encodeIfPresent(authenticatorSelection, forKey: .authenticatorSelection)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -113,6 +126,7 @@ extension PublicKeyCredentialCreationOptions: Codable {
         case publicKeyCredentialParameters = "pubKeyCredParams"
         case timeout
         case attestation
+        case authenticatorSelection
     }
 }
 
@@ -165,11 +179,11 @@ public struct PublicKeyCredentialRelyingPartyEntity: Codable, Sendable {
     }
 }
 
- /// From §5.4.3 (https://www.w3.org/TR/webauthn/#dictionary-user-credential-params)
- /// The PublicKeyCredentialUserEntity dictionary is used to supply additional user account attributes when
- /// creating a new credential.
- ///
- /// When encoding using `Encodable`, `id` is base64url encoded.
+/// From §5.4.3 (https://www.w3.org/TR/webauthn/#dictionary-user-credential-params)
+/// The PublicKeyCredentialUserEntity dictionary is used to supply additional user account attributes when
+/// creating a new credential.
+///
+/// When encoding using `Encodable`, `id` is base64url encoded.
 public struct PublicKeyCredentialUserEntity: Sendable {
     /// Generated by the Relying Party, unique to the user account, and must not contain personally identifying
     /// information about the user.
