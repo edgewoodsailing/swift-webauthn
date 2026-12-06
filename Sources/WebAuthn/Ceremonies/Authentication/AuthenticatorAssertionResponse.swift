@@ -118,7 +118,7 @@ struct ParsedAuthenticatorAssertionResponse: Sendable {
         requireUserVerification: Bool,
         credentialPublicKey: [UInt8],
         credentialCurrentSignCount: UInt32
-    ) throws {
+    ) throws -> COSEAlgorithmIdentifier {
         try clientData.verify(
             storedChallenge: expectedChallenge,
             ceremonyType: .assert,
@@ -150,5 +150,6 @@ struct ParsedAuthenticatorAssertionResponse: Sendable {
         let credentialPublicKey = try CredentialPublicKey(publicKeyBytes: credentialPublicKey)
         guard let signatureData = signature.urlDecoded.decoded else { throw WebAuthnError.invalidSignature }
         try credentialPublicKey.verify(signature: signatureData, data: signatureBase)
+        return credentialPublicKey.key.algorithm
     }
 }

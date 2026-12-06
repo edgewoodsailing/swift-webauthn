@@ -174,11 +174,16 @@ struct WebAuthnManagerAuthenticationTests {
         }
     }
 
-    @Test(arguments: [
-        TestKeyConfiguration.ecdsa,
-        TestKeyConfiguration.rsa,
-    ])
-    func finishAuthenticationSucceeds(keyConfiguration: TestKeyConfiguration) throws {
+    @Test(
+        arguments: zip(
+            [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa],
+            [COSEAlgorithmIdentifier.algES256, COSEAlgorithmIdentifier.algRS256]
+        )
+    )
+    func finishAuthenticationSucceeds(
+        keyConfiguration: TestKeyConfiguration,
+        expectedAlgorithm: COSEAlgorithmIdentifier
+    ) throws {
         let credentialID = TestConstants.mockCredentialID
         let oldSignCount: UInt32 = 0
 
@@ -209,6 +214,7 @@ struct WebAuthnManagerAuthenticationTests {
 
         #expect(verifiedAuthentication.credentialID == credentialID.base64URLEncodedString())
         #expect(verifiedAuthentication.newSignCount == oldSignCount + 1)
+        #expect(verifiedAuthentication.algorithm == expectedAlgorithm)
     }
 
     /// Using the default parameters `finishAuthentication` should succeed.

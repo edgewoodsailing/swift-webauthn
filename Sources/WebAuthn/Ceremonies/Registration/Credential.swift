@@ -29,6 +29,12 @@ public struct Credential: Sendable {
     /// The public key for this certificate
     public let publicKey: [UInt8]
 
+    /// The COSE algorithm of ``publicKey``, which the credential signs assertions with.
+    ///
+    /// Store it alongside the public key if you want to show users which kind of key a passkey uses, or to apply
+    /// a different policy to different algorithms, for example while moving accounts to post-quantum credentials.
+    public let algorithm: COSEAlgorithmIdentifier
+
     /// How often the authenticator says the credential was used
     /// If this is not implemented by the authenticator this value will always be zero.
     public let signCount: UInt32
