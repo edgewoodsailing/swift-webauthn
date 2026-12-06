@@ -140,7 +140,7 @@ public struct WebAuthnManager: Sendable {
 
     /// Generate options for retrieving a credential via `navigator.credentials.get()`.
     ///
-    /// - Important: You must store the ``PublicKeyCredentialRequestOptions/challenge`` value returned by this method and validate against it during the ``finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:)`` phase of authentication.
+    /// - Important: You must store the ``PublicKeyCredentialRequestOptions/challenge`` value returned by this method and validate against it during the ``finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)`` phase of authentication.
     ///
     /// - Parameters:
     ///   - timeout: How long the browser should give the user to choose an authenticator. This value
@@ -174,6 +174,13 @@ public struct WebAuthnManager: Sendable {
     ///     registration ceremony.
     ///   - credentialCurrentSignCount: The current known number of times the authenticator was used.
     ///   - requireUserVerification: Whether or not to require that the authenticator verified the user.
+    ///   - allowedAlgorithms: The algorithms the Relying Party accepts for this authentication. If the stored
+    ///     credential public key uses any other algorithm, authentication fails with
+    ///     ``WebAuthnError/credentialAlgorithmNotAllowed``, and an empty set rejects every credential. Defaults to
+    ///     the algorithms in `[PublicKeyCredentialParameters].supported`, which excludes
+    ///     ``COSEAlgorithmIdentifier/algRS1``. Choose it per call to apply different rules to different accounts,
+    ///     for example `.quantumResistant.subtracting(.deprecated)` for administrators once post-quantum
+    ///     credentials are available.
     /// - Returns: Information about the authenticator
     public func finishAuthentication(
         credential: AuthenticationCredential,
@@ -181,7 +188,8 @@ public struct WebAuthnManager: Sendable {
         expectedChallenge: [UInt8],
         credentialPublicKey: [UInt8],
         credentialCurrentSignCount: UInt32,
-        requireUserVerification: Bool = false
+        requireUserVerification: Bool = false,
+        allowedAlgorithms: Set<COSEAlgorithmIdentifier> = .supported
     ) throws -> VerifiedAuthentication {
         guard credential.type == .publicKey
         else { throw WebAuthnError.invalidAssertionCredentialType }
@@ -193,7 +201,8 @@ public struct WebAuthnManager: Sendable {
             relyingPartyID: configuration.relyingPartyID,
             requireUserVerification: requireUserVerification,
             credentialPublicKey: credentialPublicKey,
-            credentialCurrentSignCount: credentialCurrentSignCount
+            credentialCurrentSignCount: credentialCurrentSignCount,
+            allowedAlgorithms: allowedAlgorithms
         )
 
         return VerifiedAuthentication(

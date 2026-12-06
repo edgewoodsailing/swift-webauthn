@@ -217,6 +217,94 @@ struct WebAuthnManagerAuthenticationTests {
         #expect(verifiedAuthentication.algorithm == expectedAlgorithm)
     }
 
+    // MARK: - Allowed algorithms
+
+    @Test(
+        arguments: zip(
+            [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa],
+            [COSEAlgorithmIdentifier.algES256, COSEAlgorithmIdentifier.algRS256]
+        )
+    )
+    func finishAuthenticationSucceedsWhenAlgorithmIsAllowed(
+        keyConfiguration: TestKeyConfiguration,
+        algorithm: COSEAlgorithmIdentifier
+    ) throws {
+        let assertion = try signedAssertion(keyConfiguration: keyConfiguration)
+        let verified = try finishAuthentication(
+            clientDataJSON: assertion.clientData,
+            authenticatorData: assertion.authenticatorData,
+            signature: assertion.signature,
+            credentialPublicKey: keyConfiguration.credentialPublicKey,
+            allowedAlgorithms: [algorithm]
+        )
+        #expect(verified.algorithm == algorithm)
+    }
+
+    @Test(arguments: [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa])
+    func finishAuthenticationRejectsAlgorithmNotInAllowedSet(keyConfiguration: TestKeyConfiguration) throws {
+        // The signature is valid, so the only reason to fail is the policy.
+        let assertion = try signedAssertion(keyConfiguration: keyConfiguration)
+        #expect(throws: WebAuthnError.credentialAlgorithmNotAllowed) {
+            try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: assertion.signature,
+                credentialPublicKey: keyConfiguration.credentialPublicKey,
+                allowedAlgorithms: [.algPS512]
+            )
+        }
+    }
+
+    @Test(arguments: [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa])
+    func finishAuthenticationWithEmptyAllowedSetRejectsEverything(keyConfiguration: TestKeyConfiguration) throws {
+        let assertion = try signedAssertion(keyConfiguration: keyConfiguration)
+        #expect(throws: WebAuthnError.credentialAlgorithmNotAllowed) {
+            try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: assertion.signature,
+                credentialPublicKey: keyConfiguration.credentialPublicKey,
+                allowedAlgorithms: []
+            )
+        }
+    }
+
+    @Test
+    func finishAuthenticationRejectsRS1ByDefault() throws {
+        let rs1PublicKey = TestCredentialPublicKeyBuilder().validMockRSA().alg(.algRS1).buildAsByteArray()
+        let assertion = try signedAssertion(keyConfiguration: .rsa)
+        #expect(throws: WebAuthnError.credentialAlgorithmNotAllowed) {
+            try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: assertion.signature,
+                credentialPublicKey: rs1PublicKey
+            )
+        }
+    }
+
+    @Test
+    func supportedAlgorithmSetMatchesSupportedParameters() {
+        #expect(Set<COSEAlgorithmIdentifier>.supported == Set([PublicKeyCredentialParameters].supported.map(\.alg)))
+        #expect(!Set<COSEAlgorithmIdentifier>.supported.contains(.algRS1))
+    }
+
+    /// A valid assertion signed by `keyConfiguration`'s private key, with a sign count of 1.
+    private func signedAssertion(
+        keyConfiguration: TestKeyConfiguration
+    ) throws -> (authenticatorData: [UInt8], clientData: [UInt8], signature: [UInt8]) {
+        let authenticatorData = TestAuthDataBuilder()
+            .validAuthenticationMock()
+            .counter([0, 0, 0, 1])
+            .build()
+            .byteArrayRepresentation
+        // Encode the client data once: re-encoding can reorder keys and invalidate the signature.
+        let clientData = TestClientDataJSON(type: "webauthn.get").jsonBytes
+        let signatureBase = Data(authenticatorData) + SHA256.hash(data: clientData)
+        let signature = try keyConfiguration.signer.sign(data: signatureBase)
+        return (authenticatorData, clientData, [UInt8](signature))
+    }
+
     /// Using the default parameters `finishAuthentication` should succeed.
     private func finishAuthentication(
         credentialID: [UInt8] = TestConstants.mockCredentialID,
@@ -230,7 +318,8 @@ struct WebAuthnManagerAuthenticationTests {
         expectedChallenge: [UInt8] = TestConstants.mockChallenge,
         credentialPublicKey: [UInt8],
         credentialCurrentSignCount: UInt32 = 0,
-        requireUserVerification: Bool = false
+        requireUserVerification: Bool = false,
+        allowedAlgorithms: Set<COSEAlgorithmIdentifier> = .supported
     ) throws -> VerifiedAuthentication {
         try webAuthnManager.finishAuthentication(
             credential: AuthenticationCredential(
@@ -249,7 +338,8 @@ struct WebAuthnManagerAuthenticationTests {
             expectedChallenge: expectedChallenge,
             credentialPublicKey: credentialPublicKey,
             credentialCurrentSignCount: credentialCurrentSignCount,
-            requireUserVerification: requireUserVerification
+            requireUserVerification: requireUserVerification,
+            allowedAlgorithms: allowedAlgorithms
         )
     }
 }

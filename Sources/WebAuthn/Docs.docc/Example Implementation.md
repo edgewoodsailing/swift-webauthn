@@ -7,7 +7,7 @@ The library exposes four methods through ``WebAuthnManager``:
 - ``WebAuthnManager/beginRegistration(user:timeoutInSeconds:attestation:publicKeyCredentialParameters:)``
 - ``WebAuthnManager/finishRegistration(challenge:credentialCreationData:requireUserVerification:supportedPublicKeyAlgorithms:pemRootCertificatesByFormat:confirmCredentialIDNotRegisteredYet:)``
 - ``WebAuthnManager/beginAuthentication(timeout:allowCredentials:userVerification:)``
-- ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:)``
+- ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``
 
 > Important information in advance:
     Because bytes are not directly transmittable in either direction as JSON this library provides custom `Codable` implementations for a few types.
@@ -116,7 +116,7 @@ Scenario: A user wants to log in on a website using WebAuthn.
    let authenticationCredential = try JSONDecoder().decode(AuthenticationCredential.self)
    ```
 3. Next the backend calls
-   ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:)``.
+   ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``.
     - The `credential` parameter expects the decoded ``AuthenticationCredential``
     - The `expectedChallenge` parameter expects the challenge previously generated
       from `beginAuthentication()` (obtained e.g. through a session).

@@ -47,6 +47,16 @@ extension COSEAlgorithmIdentifier {
 }
 
 extension Set where Element == COSEAlgorithmIdentifier {
+    /// The algorithms in `[PublicKeyCredentialParameters].supported`, as a set.
+    ///
+    /// This is the default `allowedAlgorithms` policy for
+    /// ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``,
+    /// so credentials whose algorithm the library no longer recommends, such as ``COSEAlgorithmIdentifier/algRS1``,
+    /// are refused at authentication as well as at registration.
+    public static var supported: Self {
+        Set([PublicKeyCredentialParameters].supported.map(\.alg))
+    }
+
     /// Every algorithm Swift WebAuthn can verify that is quantum-resistant.
     ///
     /// Membership only grows, as the library adds post-quantum algorithms, so a policy built on this set never loses

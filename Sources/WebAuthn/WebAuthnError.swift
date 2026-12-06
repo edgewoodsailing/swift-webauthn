@@ -32,6 +32,9 @@ public enum WebAuthnError: Error, Hashable, Sendable {
     case userVerifiedFlagNotSet
     case potentialReplayAttack
     case invalidAssertionCredentialType
+    /// The credential's algorithm is not in the `allowedAlgorithms` passed to
+    /// ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``.
+    case credentialAlgorithmNotAllowed
 
     // MARK: ParsedAuthenticatorAttestationResponse
     case invalidAttestationObject
