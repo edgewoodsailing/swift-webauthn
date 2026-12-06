@@ -50,7 +50,8 @@ extension Set where Element == COSEAlgorithmIdentifier {
     /// Every algorithm Swift WebAuthn can verify that is quantum-resistant.
     ///
     /// Membership only grows, as the library adds post-quantum algorithms, so a policy built on this set never loses
-    /// an algorithm on upgrade.
+    /// an algorithm on upgrade. For the same reason, an algorithm stays in this set even if it is later deprecated:
+    /// build policies as `.quantumResistant.subtracting(.deprecated)` so that deprecation takes effect.
     ///
     /// - Important: The set is currently empty, because the library does not yet verify any post-quantum algorithm.
     ///   A policy that accepts only `.quantumResistant` therefore rejects every credential today. Combine it with the
