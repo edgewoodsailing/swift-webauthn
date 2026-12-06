@@ -416,11 +416,16 @@ struct WebAuthnManagerRegistrationTests {
         }
     }
 
-    @Test(arguments: [
-        TestKeyConfiguration.ecdsa,
-        TestKeyConfiguration.rsa,
-    ])
-    func finishRegistrationSucceeds(keyConfiguration: TestKeyConfiguration) async throws {
+    @Test(
+        arguments: zip(
+            [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa],
+            [COSEAlgorithmIdentifier.algES256, COSEAlgorithmIdentifier.algRS256]
+        )
+    )
+    func finishRegistrationSucceeds(
+        keyConfiguration: TestKeyConfiguration,
+        expectedAlgorithm: COSEAlgorithmIdentifier
+    ) async throws {
         let credentialID: [UInt8] = [0, 1, 0, 1, 0, 1]
         let credentialPublicKey: [UInt8] = keyConfiguration.credentialPublicKey
         let authData = keyConfiguration.authDataBuilder
@@ -438,6 +443,7 @@ struct WebAuthnManagerRegistrationTests {
 
         #expect(credential.id == credentialID.base64EncodedString().asString())
         #expect(credential.publicKey == credentialPublicKey)
+        #expect(credential.algorithm == expectedAlgorithm)
     }
 
     // MARK: - Supported algorithms

@@ -108,7 +108,7 @@ public struct WebAuthnManager: Sendable {
         confirmCredentialIDNotRegisteredYet: (String) async throws -> Bool
     ) async throws -> Credential {
         let parsedData = try ParsedCredentialCreationResponse(from: credentialCreationData)
-        let attestedCredentialData = try await parsedData.verify(
+        let (attestedCredentialData, algorithm) = try await parsedData.verify(
             storedChallenge: challenge,
             verifyUser: requireUserVerification,
             relyingPartyID: configuration.relyingPartyID,
@@ -129,6 +129,7 @@ public struct WebAuthnManager: Sendable {
             type: parsedData.type,
             id: parsedData.id.urlDecoded.asString(),
             publicKey: attestedCredentialData.publicKey,
+            algorithm: algorithm,
             signCount: parsedData.response.attestationObject.authenticatorData.counter,
             backupEligible: parsedData.response.attestationObject.authenticatorData.flags.isBackupEligible,
             isBackedUp: parsedData.response.attestationObject.authenticatorData.flags.isCurrentlyBackedUp,
@@ -186,7 +187,7 @@ public struct WebAuthnManager: Sendable {
         else { throw WebAuthnError.invalidAssertionCredentialType }
 
         let parsedAssertion = try ParsedAuthenticatorAssertionResponse(from: credential.response)
-        try parsedAssertion.verify(
+        let algorithm = try parsedAssertion.verify(
             expectedChallenge: expectedChallenge,
             relyingPartyOrigin: configuration.relyingPartyOrigin,
             relyingPartyID: configuration.relyingPartyID,
@@ -199,7 +200,8 @@ public struct WebAuthnManager: Sendable {
             credentialID: credential.id,
             newSignCount: parsedAssertion.authenticatorData.counter,
             credentialDeviceType: parsedAssertion.authenticatorData.flags.deviceType,
-            credentialBackedUp: parsedAssertion.authenticatorData.flags.isCurrentlyBackedUp
+            credentialBackedUp: parsedAssertion.authenticatorData.flags.isCurrentlyBackedUp,
+            algorithm: algorithm
         )
     }
 }

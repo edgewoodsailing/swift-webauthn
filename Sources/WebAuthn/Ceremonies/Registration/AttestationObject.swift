@@ -40,7 +40,7 @@ public struct AttestationObject: Sendable {
         clientDataHash: SHA256.Digest,
         supportedPublicKeyAlgorithms: [PublicKeyCredentialParameters],
         pemRootCertificatesByFormat: [AttestationFormat: [Data]] = [:]
-    ) async throws -> AttestedCredentialData {
+    ) async throws -> (attestedCredentialData: AttestedCredentialData, algorithm: COSEAlgorithmIdentifier) {
         let relyingPartyIDHash = SHA256.hash(data: Data(relyingPartyID.utf8))
 
         guard relyingPartyIDHash == authenticatorData.relyingPartyIDHash else {
@@ -95,6 +95,6 @@ public struct AttestationObject: Sendable {
             throw WebAuthnError.attestationVerificationNotSupported
         }
 
-        return attestedCredentialData
+        return (attestedCredentialData, credentialPublicKey.key.algorithm)
     }
 }
