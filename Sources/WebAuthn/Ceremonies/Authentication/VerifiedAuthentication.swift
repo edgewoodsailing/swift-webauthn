@@ -42,5 +42,9 @@ public struct VerifiedAuthentication: Sendable {
     ///
     /// Recording it in the session lets a Relying Party tie privileges to how the session was established, for
     /// example by requiring a session established with a post-quantum key before allowing administrative actions.
+    ///
+    /// This is the value to base such decisions on: it is only returned after the assertion's signature has been
+    /// verified with the stored public key, using this algorithm. Gating privileges on it still depends on the
+    /// Relying Party controlling which credentials can be enrolled for privileged accounts.
     public let algorithm: COSEAlgorithmIdentifier
 }
