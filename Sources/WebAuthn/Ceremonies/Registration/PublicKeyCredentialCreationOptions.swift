@@ -152,11 +152,30 @@ public struct PublicKeyCredentialParameters: Equatable, Codable, Sendable {
 }
 
 extension Array where Element == PublicKeyCredentialParameters {
-    /// A list of `PublicKeyCredentialParameters` Swift WebAuthn currently supports.
+    /// The algorithms Swift WebAuthn recommends for new credentials, in order of preference.
+    ///
+    /// This is the default for ``WebAuthnManager/beginRegistration(user:timeout:attestation:publicKeyCredentialParameters:authenticatorSelection:)``,
+    /// where the order tells the authenticator which algorithm the Relying Party prefers, and for
+    /// ``WebAuthnManager/finishRegistration(challenge:credentialCreationData:requireUserVerification:supportedPublicKeyAlgorithms:pemRootCertificatesByFormat:confirmCredentialIDNotRegisteredYet:)``,
+    /// which rejects credentials whose algorithm is not in the list.
+    ///
+    /// The list is explicit rather than every ``COSEAlgorithmIdentifier`` case, so adding an algorithm to the
+    /// library does not silently change what Relying Parties advertise or accept. It deliberately leaves out
+    /// ``COSEAlgorithmIdentifier/algRS1`` (RSASSA-PKCS1-v1_5 with SHA-1), because SHA-1 is deprecated. A Relying
+    /// Party that must still register RS1 credentials can pass it explicitly.
     public static var supported: [Element] {
-        COSEAlgorithmIdentifier.allCases.map {
-            Element.init(type: .publicKey, alg: $0)
-        }
+        let algorithms: [COSEAlgorithmIdentifier] = [
+            .algES256,
+            .algES384,
+            .algES512,
+            .algRS256,
+            .algRS384,
+            .algRS512,
+            .algPS256,
+            .algPS384,
+            .algPS512,
+        ]
+        return algorithms.map { Element(type: .publicKey, alg: $0) }
     }
 }
 

@@ -446,6 +446,58 @@ struct WebAuthnManagerRegistrationTests {
         #expect(credential.algorithm == expectedAlgorithm)
     }
 
+    // MARK: - Supported algorithms
+
+    @Test
+    func supportedIsAnExplicitOrderedList() {
+        // Pinned on purpose: a change to the default list changes what every Relying Party
+        // advertises and accepts, so it should be a deliberate edit to this test too.
+        #expect(
+            [PublicKeyCredentialParameters].supported.map(\.alg) == [
+                .algES256, .algES384, .algES512,
+                .algRS256, .algRS384, .algRS512,
+                .algPS256, .algPS384, .algPS512,
+            ]
+        )
+        #expect([PublicKeyCredentialParameters].supported.allSatisfy { $0.type == .publicKey })
+    }
+
+    @Test
+    func supportedExcludesRS1() {
+        #expect(![PublicKeyCredentialParameters].supported.map(\.alg).contains(.algRS1))
+    }
+
+    @Test
+    func finishRegistrationRejectsRS1ByDefault() async throws {
+        let attestationObject = rs1AttestationObject()
+        await #expect(throws: WebAuthnError.unsupportedCredentialPublicKeyAlgorithm) {
+            try await finishRegistration(attestationObject: attestationObject)
+        }
+    }
+
+    @Test
+    func finishRegistrationAcceptsRS1WhenExplicitlySupported() async throws {
+        let credential = try await finishRegistration(
+            attestationObject: rs1AttestationObject(),
+            supportedPublicKeyAlgorithms: [.init(alg: .algRS1)]
+        )
+        #expect(credential.publicKey == rs1CredentialPublicKey)
+    }
+
+    private var rs1CredentialPublicKey: [UInt8] {
+        TestCredentialPublicKeyBuilder().validMockRSA().alg(.algRS1).buildAsByteArray()
+    }
+
+    private func rs1AttestationObject() -> [UInt8] {
+        let authData = TestKeyConfiguration.rsa.authDataBuilder
+            .attestedCredData(credentialPublicKey: rs1CredentialPublicKey)
+            .noExtensionData()
+        return TestKeyConfiguration.rsa.attestationObjectBuilder
+            .authData(authData)
+            .build()
+            .cborEncoded
+    }
+
     @Test(arguments: [
         TestKeyConfiguration.ecdsa,
         TestKeyConfiguration.rsa,
@@ -569,6 +621,7 @@ struct WebAuthnManagerRegistrationTests {
         clientDataJSON: [UInt8] = TestClientDataJSON().jsonBytes,
         attestationObject: [UInt8],
         requireUserVerification: Bool = false,
+        supportedPublicKeyAlgorithms: [PublicKeyCredentialParameters] = .supported,
         confirmCredentialIDNotRegisteredYet: (String) async throws -> Bool = { _ in true }
     ) async throws -> Credential {
         try await webAuthnManager.finishRegistration(
@@ -583,6 +636,7 @@ struct WebAuthnManagerRegistrationTests {
                 )
             ),
             requireUserVerification: requireUserVerification,
+            supportedPublicKeyAlgorithms: supportedPublicKeyAlgorithms,
             confirmCredentialIDNotRegisteredYet: confirmCredentialIDNotRegisteredYet
         )
     }
