@@ -284,9 +284,65 @@ struct WebAuthnManagerAuthenticationTests {
     }
 
     @Test
-    func supportedAlgorithmSetMatchesSupportedParameters() {
+    func finishAuthenticationLetsRS1PastThePolicyWhenExplicitlyAllowed() throws {
+        let rs1PublicKey = TestCredentialPublicKeyBuilder().validMockRSA().alg(.algRS1).buildAsByteArray()
+        let assertion = try signedAssertion(keyConfiguration: .rsa)
+        // Only the policy is under test: whether the signature then verifies depends on how RS1 is hashed.
+        do {
+            _ = try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: assertion.signature,
+                credentialPublicKey: rs1PublicKey,
+                allowedAlgorithms: [.algRS1]
+            )
+        } catch {
+            #expect(error as? WebAuthnError != .credentialAlgorithmNotAllowed)
+        }
+    }
+
+    @Test(arguments: [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa])
+    func finishAuthenticationFailsIfSignatureIsInvalid(keyConfiguration: TestKeyConfiguration) throws {
+        let assertion = try signedAssertion(keyConfiguration: keyConfiguration)
+        // Well-formed, but over different data.
+        let wrongSignature = [UInt8](try keyConfiguration.signer.sign(data: Data("other data".utf8)))
+        #expect(throws: WebAuthnError.invalidSignature) {
+            try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: wrongSignature,
+                credentialPublicKey: keyConfiguration.credentialPublicKey
+            )
+        }
+    }
+
+    /// The policy is applied before the signature is verified, so `credentialAlgorithmNotAllowed` is reported even
+    /// when the signature is invalid. The error is therefore no evidence that the caller holds the private key.
+    @Test(arguments: [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa])
+    func finishAuthenticationChecksPolicyBeforeSignature(keyConfiguration: TestKeyConfiguration) throws {
+        let assertion = try signedAssertion(keyConfiguration: keyConfiguration)
+        let wrongSignature = [UInt8](try keyConfiguration.signer.sign(data: Data("other data".utf8)))
+        #expect(throws: WebAuthnError.credentialAlgorithmNotAllowed) {
+            try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: wrongSignature,
+                credentialPublicKey: keyConfiguration.credentialPublicKey,
+                allowedAlgorithms: [.algPS512]
+            )
+        }
+    }
+
+    @Test
+    func supportedAlgorithmSetIsPinned() {
+        // A literal, so that changing what authentication accepts by default is a deliberate edit here too.
+        let expected: Set<COSEAlgorithmIdentifier> = [
+            .algES256, .algES384, .algES512,
+            .algRS256, .algRS384, .algRS512,
+            .algPS256, .algPS384, .algPS512,
+        ]
+        #expect(Set<COSEAlgorithmIdentifier>.supported == expected)
         #expect(Set<COSEAlgorithmIdentifier>.supported == Set([PublicKeyCredentialParameters].supported.map(\.alg)))
-        #expect(!Set<COSEAlgorithmIdentifier>.supported.contains(.algRS1))
     }
 
     /// A valid assertion signed by `keyConfiguration`'s private key, with a sign count of 1.

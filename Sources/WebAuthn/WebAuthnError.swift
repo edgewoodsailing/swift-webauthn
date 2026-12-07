@@ -34,6 +34,10 @@ public enum WebAuthnError: Error, Hashable, Sendable {
     case invalidAssertionCredentialType
     /// The credential's algorithm is not in the `allowedAlgorithms` passed to
     /// ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``.
+    ///
+    /// - Important: This is thrown before the assertion's signature is verified, so it does not show that the
+    ///   caller holds the credential's private key. Treat it like any other failed authentication: do not use it
+    ///   to start a flow that trusts the caller, such as replacing the credential.
     case credentialAlgorithmNotAllowed
 
     // MARK: ParsedAuthenticatorAttestationResponse

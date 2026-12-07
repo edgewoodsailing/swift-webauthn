@@ -181,6 +181,15 @@ public struct WebAuthnManager: Sendable {
     ///     ``COSEAlgorithmIdentifier/algRS1``. Choose it per call to apply different rules to different accounts,
     ///     for example `.quantumResistant.subtracting(.deprecated)` for administrators once post-quantum
     ///     credentials are available.
+    ///
+    ///     The policy is applied before the signature is verified, so a disallowed algorithm's verification code
+    ///     never runs, and ``WebAuthnError/credentialAlgorithmNotAllowed`` says nothing about who sent the
+    ///     assertion. If you accept algorithms at registration that are not in
+    ///     `[PublicKeyCredentialParameters].supported`, pass them here as well, or those credentials can register
+    ///     but never authenticate.
+    ///
+    ///     For RSA credentials the policy currently distinguishes the padding scheme (RS or PS) but not the hash:
+    ///     signatures are verified with SHA-256 whichever RS or PS variant the key declares.
     /// - Returns: Information about the authenticator
     public func finishAuthentication(
         credential: AuthenticationCredential,
