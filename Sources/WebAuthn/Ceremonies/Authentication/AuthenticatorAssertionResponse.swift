@@ -117,7 +117,8 @@ struct ParsedAuthenticatorAssertionResponse: Sendable {
         relyingPartyID: String,
         requireUserVerification: Bool,
         credentialPublicKey: [UInt8],
-        credentialCurrentSignCount: UInt32
+        credentialCurrentSignCount: UInt32,
+        allowedAlgorithms: Set<COSEAlgorithmIdentifier>
     ) throws -> COSEAlgorithmIdentifier {
         try clientData.verify(
             storedChallenge: expectedChallenge,
@@ -148,6 +149,11 @@ struct ParsedAuthenticatorAssertionResponse: Sendable {
         let signatureBase = rawAuthenticatorData + clientDataHash
 
         let credentialPublicKey = try CredentialPublicKey(publicKeyBytes: credentialPublicKey)
+        // The algorithm comes from the stored credential public key, not from the assertion, so it can be checked
+        // before the signature. An empty set allows nothing.
+        guard allowedAlgorithms.contains(credentialPublicKey.key.algorithm) else {
+            throw WebAuthnError.credentialAlgorithmNotAllowed
+        }
         guard let signatureData = signature.urlDecoded.decoded else { throw WebAuthnError.invalidSignature }
         try credentialPublicKey.verify(signature: signatureData, data: signatureBase)
         return credentialPublicKey.key.algorithm

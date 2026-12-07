@@ -4,10 +4,10 @@ Explains how to use this library in a server <-> website scenario.
 
 The library exposes four methods through ``WebAuthnManager``:
 
-- ``WebAuthnManager/beginRegistration(user:timeoutInSeconds:attestation:publicKeyCredentialParameters:)``
+- ``WebAuthnManager/beginRegistration(user:timeout:attestation:publicKeyCredentialParameters:authenticatorSelection:)``
 - ``WebAuthnManager/finishRegistration(challenge:credentialCreationData:requireUserVerification:supportedPublicKeyAlgorithms:pemRootCertificatesByFormat:confirmCredentialIDNotRegisteredYet:)``
 - ``WebAuthnManager/beginAuthentication(timeout:allowCredentials:userVerification:)``
-- ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:)``
+- ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``
 
 > Important information in advance:
     Because bytes are not directly transmittable in either direction as JSON this library provides custom `Codable` implementations for a few types.
@@ -53,7 +53,7 @@ Scenario: A user wants to signup on a website using WebAuthn.
 #### Explanation
 
 1. When tapping the "Register" button the client sends a request to
-   the backend. The relying party responds to this request with a call to ``WebAuthnManager/beginRegistration(user:timeoutInSeconds:attestation:publicKeyCredentialParameters:)`` which then returns a
+   the backend. The relying party responds to this request with a call to ``WebAuthnManager/beginRegistration(user:timeout:attestation:publicKeyCredentialParameters:authenticatorSelection:)`` which then returns a
    new ``PublicKeyCredentialRequestOptions``. This must be send back to the client so it can pass it to
    `navigator.credentials.create()`.
 
@@ -116,13 +116,16 @@ Scenario: A user wants to log in on a website using WebAuthn.
    let authenticationCredential = try JSONDecoder().decode(AuthenticationCredential.self)
    ```
 3. Next the backend calls
-   ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:)``.
+   ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``.
     - The `credential` parameter expects the decoded ``AuthenticationCredential``
     - The `expectedChallenge` parameter expects the challenge previously generated
       from `beginAuthentication()` (obtained e.g. through a session).
     - Query the persisted credential from [Registration](#registration) using the credential id from the decoded
       `AuthenticationCredential`. Pass this credential in the `credentialPublicKey` parameter and it's sign count to
       `credentialCurrentSignCount`.
+    - Optionally pass `allowedAlgorithms` to restrict which credential algorithms may sign in, for example a
+      stricter set for administrators. It defaults to the algorithms the library recommends for new credentials.
+      If you accept other algorithms at registration, pass them here too.
 
 4. If `finishAuthentication` succeeds you can safely login the user linked to the credential! `finishAuthentication`
    will return a `VerifiedAuthentication` with the updated sign count and a few other pieces of information to be

@@ -80,12 +80,14 @@ let fuzzTargets: @Sendable () -> Void = {
             ))
 
         // Every legitimate rejection throws. Anything that stops the process is
-        // the finding.
+        // the finding. Allow every algorithm, so the default policy doesn't keep
+        // some keys from reaching signature verification.
         _ = try? manager.finishAuthentication(
             credential: credential,
             expectedChallenge: challenge,
             credentialPublicKey: credentialPublicKey,
-            credentialCurrentSignCount: signCount
+            credentialCurrentSignCount: signCount,
+            allowedAlgorithms: Set(COSEAlgorithmIdentifier.allCases)
         )
     }
 }
