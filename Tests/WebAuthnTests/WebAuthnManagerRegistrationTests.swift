@@ -468,6 +468,20 @@ struct WebAuthnManagerRegistrationTests {
     }
 
     @Test
+    func finishRegistrationRejectsAlgorithmLabelOutsideTheKnownRange() async throws {
+        let authData = TestKeyConfiguration.ecdsa.authDataBuilder
+            .attestedCredData(credentialPublicKey: CredentialPublicKeyTests.ec2Key(algorithmArgument: .max))
+            .noExtensionData()
+        let attestationObject = TestKeyConfiguration.ecdsa.attestationObjectBuilder
+            .authData(authData)
+            .build()
+            .cborEncoded
+        await #expect(throws: WebAuthnError.unsupportedCOSEAlgorithm) {
+            try await finishRegistration(attestationObject: attestationObject)
+        }
+    }
+
+    @Test
     func finishRegistrationRejectsRS1ByDefault() async throws {
         let attestationObject = rs1AttestationObject()
         await #expect(throws: WebAuthnError.unsupportedCredentialPublicKeyAlgorithm) {

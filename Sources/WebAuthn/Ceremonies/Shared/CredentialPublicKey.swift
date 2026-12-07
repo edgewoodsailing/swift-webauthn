@@ -73,7 +73,11 @@ enum CredentialPublicKey: Sendable {
             throw WebAuthnError.invalidAlgorithm
         }
         // CBOR stores a negative integer as its distance below -1: `.negativeInt(n)` is -1 - n.
-        guard let algorithm = COSEAlgorithmIdentifier(rawValue: -1 - Int(algorithmNegative)) else {
+        // The argument is a `UInt64`, so convert it with a failable initializer: a value above `Int.max` is not
+        // an algorithm this library knows, and must be rejected like any other. `-1 - offset` cannot overflow.
+        guard let offset = Int(exactly: algorithmNegative),
+            let algorithm = COSEAlgorithmIdentifier(rawValue: -1 - offset)
+        else {
             throw WebAuthnError.unsupportedCOSEAlgorithm
         }
 
