@@ -180,6 +180,26 @@ extension Array where Element == PublicKeyCredentialParameters {
         ]
         return algorithms.map { Element(type: .publicKey, alg: $0) }
     }
+
+    /// The post-quantum algorithms this platform can verify, most preferred first, followed by ``supported``.
+    ///
+    /// Pass this to ``WebAuthnManager/beginRegistration(user:timeout:attestation:publicKeyCredentialParameters:authenticatorSelection:)``
+    /// and to
+    /// ``WebAuthnManager/finishRegistration(challenge:credentialCreationData:requireUserVerification:supportedPublicKeyAlgorithms:pemRootCertificatesByFormat:confirmCredentialIDNotRegisteredYet:)``
+    /// to ask authenticators for an ML-DSA credential when they can make one, and a classical one otherwise. Then
+    /// also allow those algorithms at authentication, with `allowedAlgorithms: .postQuantumPreferred`, or the new
+    /// credentials can register but never authenticate.
+    ///
+    /// Before you use it, check that your credential store and your request size limits have room: an ML-DSA-65
+    /// public key is 1,952 bytes and a signature 3,309 bytes.
+    ///
+    /// The order is ``COSEAlgorithmIdentifier/algMLDSA65``, then ``COSEAlgorithmIdentifier/algMLDSA87``, then
+    /// ``supported``. On an Apple platform older than the 26 releases, where ML-DSA can't be verified, the list is
+    /// the same as ``supported``.
+    public static var postQuantumPreferred: [Element] {
+        let postQuantum: [COSEAlgorithmIdentifier] = AKPPublicKey.isMLDSAAvailable ? [.algMLDSA65, .algMLDSA87] : []
+        return postQuantum.map { Element(type: .publicKey, alg: $0) } + supported
+    }
 }
 
 // MARK: - Credential entities

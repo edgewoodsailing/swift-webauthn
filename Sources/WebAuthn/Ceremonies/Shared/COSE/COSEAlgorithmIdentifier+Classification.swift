@@ -60,6 +60,16 @@ extension Set where Element == COSEAlgorithmIdentifier {
         Set([PublicKeyCredentialParameters].supported.map(\.alg))
     }
 
+    /// The algorithms in `[PublicKeyCredentialParameters].postQuantumPreferred`, as a set: ``supported`` and the
+    /// post-quantum algorithms this platform can verify.
+    ///
+    /// Pass it as `allowedAlgorithms` to
+    /// ``WebAuthnManager/finishAuthentication(credential:expectedChallenge:credentialPublicKey:credentialCurrentSignCount:requireUserVerification:allowedAlgorithms:)``
+    /// when you register credentials with that list.
+    public static var postQuantumPreferred: Self {
+        Set([PublicKeyCredentialParameters].postQuantumPreferred.map(\.alg))
+    }
+
     /// Every algorithm Swift WebAuthn can verify that is quantum-resistant.
     ///
     /// Membership only grows, as the library adds post-quantum algorithms, so a policy built on this set never loses

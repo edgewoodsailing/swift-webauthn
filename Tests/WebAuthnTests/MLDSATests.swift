@@ -164,7 +164,7 @@ struct MLDSATests {
         await #expect(throws: WebAuthnError.unsupportedCredentialPublicKeyAlgorithm) {
             try await finishRegistration(attestationObject: attestationObject, algorithms: .supported)
         }
-        let credential = try await finishRegistration(attestationObject: attestationObject, algorithms: [.init(alg: algorithm)])
+        let credential = try await finishRegistration(attestationObject: attestationObject, algorithms: .postQuantumPreferred)
         #expect(credential.publicKey == coseKey)
         #expect(credential.algorithm == algorithm)
         #expect(credential.algorithm.isQuantumResistant)
@@ -179,7 +179,8 @@ struct MLDSATests {
             try finishAuthentication(clientData, authenticatorData, signature, key: credential.publicKey, allowed: .supported)
         }
         let verified = try finishAuthentication(
-            clientData, authenticatorData, signature, key: credential.publicKey, allowed: .quantumResistant)
+            clientData, authenticatorData, signature, key: credential.publicKey,
+            allowed: .postQuantumPreferred)
         #expect(verified.algorithm == algorithm)
         #expect(verified.newSignCount == 1)
 
@@ -288,6 +289,34 @@ struct MLDSATests {
             credentialCurrentSignCount: 0,
             allowedAlgorithms: allowedAlgorithms
         )
+    }
+
+    // MARK: - Opting in
+
+    @Test
+    func postQuantumPreferredListIsPinned() {
+        // Literals, so that changing what the list offers, or in which order, is a deliberate edit here too.
+        let classical: [COSEAlgorithmIdentifier] = [
+            .algES256, .algES384, .algES512,
+            .algRS256, .algRS384, .algRS512,
+            .algPS256, .algPS384, .algPS512,
+        ]
+        let postQuantum: [COSEAlgorithmIdentifier] = AKPPublicKey.isMLDSAAvailable ? [.algMLDSA65, .algMLDSA87] : []
+        let list = [PublicKeyCredentialParameters].postQuantumPreferred
+        #expect(list.map(\.alg) == postQuantum + classical)
+        #expect(list.allSatisfy { $0.type == .publicKey })
+        #expect(!list.map(\.alg).contains(.algRS1))
+        #expect(Set<COSEAlgorithmIdentifier>.postQuantumPreferred == Set(postQuantum + classical))
+    }
+
+    /// The list goes out in the registration options in its own order, which is the Relying Party's preference.
+    @Test
+    func beginRegistrationOffersThePostQuantumPreferredListInOrder() {
+        let options = webAuthnManager.beginRegistration(
+            user: .init(id: [1, 2, 3], name: "name", displayName: "display name"),
+            publicKeyCredentialParameters: .postQuantumPreferred
+        )
+        #expect(options.publicKeyCredentialParameters == .postQuantumPreferred)
     }
 
     @Test
