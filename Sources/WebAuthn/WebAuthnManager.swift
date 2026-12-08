@@ -188,8 +188,8 @@ public struct WebAuthnManager: Sendable {
     ///     `[PublicKeyCredentialParameters].supported`, pass them here as well, or those credentials can register
     ///     but never authenticate.
     ///
-    ///     For RSA credentials the policy currently distinguishes the padding scheme (RS or PS) but not the hash:
-    ///     signatures are verified with SHA-256 whichever RS or PS variant the key declares.
+    ///     Each RSA algorithm is verified with its own padding scheme and hash, so allowing
+    ///     ``COSEAlgorithmIdentifier/algRS1`` accepts signatures made with SHA-1.
     /// - Returns: Information about the authenticator
     public func finishAuthentication(
         credential: AuthenticationCredential,
