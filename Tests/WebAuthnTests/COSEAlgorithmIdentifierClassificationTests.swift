@@ -16,10 +16,20 @@ import WebAuthn
 
 struct COSEAlgorithmIdentifierClassificationTests {
     @Test
-    func noCurrentAlgorithmIsQuantumResistant() {
-        // ECDSA, RSA and RSA-PSS are all quantum-vulnerable. Update this when ML-DSA is added.
-        #expect(COSEAlgorithmIdentifier.allCases.allSatisfy { !$0.isQuantumResistant })
-        #expect(Set<COSEAlgorithmIdentifier>.quantumResistant.isEmpty)
+    func onlyMLDSAIsQuantumResistant() {
+        // A literal, so that changing the set is a deliberate edit here too. ECDSA, RSA and RSA-PSS are all
+        // quantum-vulnerable.
+        #expect(Set<COSEAlgorithmIdentifier>.quantumResistant == [.algMLDSA65, .algMLDSA87])
+        #expect(COSEAlgorithmIdentifier.algMLDSA65.isQuantumResistant)
+        #expect(!COSEAlgorithmIdentifier.algES256.isQuantumResistant)
+    }
+
+    @Test
+    func mlDSAIsNotAdvertisedByDefault() {
+        // `.supported` is what registration offers and authentication accepts by default. Adding ML-DSA to it
+        // changes what every Relying Party using the defaults stores, so it has to be a deliberate edit here too.
+        let supported = Set([PublicKeyCredentialParameters].supported.map(\.alg))
+        #expect(supported.isDisjoint(with: .quantumResistant))
     }
 
     @Test
@@ -45,6 +55,6 @@ struct COSEAlgorithmIdentifierClassificationTests {
     func setsCompose() {
         let policy = Set<COSEAlgorithmIdentifier>.quantumResistant.union([.algES256, .algRS1])
             .subtracting(.deprecated)
-        #expect(policy == [.algES256])
+        #expect(policy == [.algMLDSA65, .algMLDSA87, .algES256])
     }
 }

@@ -77,5 +77,15 @@ public enum WebAuthnError: Error, Hashable, Sendable {
     case rsaModulusTooSmall
     case invalidExponent
     case unsupportedCOSEAlgorithmForRSAPublicKey
+    /// The credential's AKP public key has no `pub` byte string, or one of the wrong length for its algorithm.
+    case invalidAKPPublicKey
+    /// The credential's AKP public key declares an algorithm that does not use an AKP key, or the other way round.
+    case unsupportedCOSEAlgorithmForAKPPublicKey
+    /// The credential's algorithm cannot be verified on this operating system version.
+    ///
+    /// On Apple platforms ML-DSA needs macOS 26, iOS 26, tvOS 26, watchOS 26 or visionOS 26. Other platforms have
+    /// no such limit. Thrown when the key is parsed, so such a credential can neither be registered nor used to
+    /// authenticate where it could not be verified.
+    case algorithmUnavailableOnThisPlatform
     case unsupported
 }

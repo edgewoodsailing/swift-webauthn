@@ -29,6 +29,9 @@ struct TestCredentialPublicKey {
     var nCoordinate: CBOR?
     var eCoordinate: CBOR?
 
+    // AKP
+    var pub: CBOR?
+
     var byteArrayRepresentation: [UInt8] {
         var value: [CBOR: CBOR] = [:]
         if let kty {
@@ -53,6 +56,10 @@ struct TestCredentialPublicKey {
 
         if let eCoordinate {
             value[COSEKey.e.cbor] = eCoordinate
+        }
+
+        if let pub {
+            value[COSEKey.pub.cbor] = pub
         }
 
         return CBOR.map(value).encode()
@@ -128,6 +135,13 @@ struct TestCredentialPublicKeyBuilder {
     func eCoordiante(_ eCoordinate: [UInt8]) -> Self {
         var temp = self
         temp.wrapped.eCoordinate = .byteString(eCoordinate)
+        return temp
+    }
+
+    /// An AKP key for `algorithm`, which is ML-DSA-65 or ML-DSA-87.
+    func akp(_ algorithm: COSEAlgorithmIdentifier, publicKey: [UInt8]) -> Self {
+        var temp = self.kty(.algorithmKeyPair).alg(algorithm)
+        temp.wrapped.pub = .byteString(publicKey)
         return temp
     }
 }

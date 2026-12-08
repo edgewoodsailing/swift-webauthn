@@ -17,7 +17,7 @@ extension COSEAlgorithmIdentifier {
     /// ECDSA, EdDSA and RSA are quantum-vulnerable: NIST IR 8547 deprecates them after 2030 and disallows them after
     /// 2035. Post-quantum signature algorithms such as ML-DSA (FIPS 204) are quantum-resistant.
     ///
-    /// None of the algorithms Swift WebAuthn currently verifies is quantum-resistant.
+    /// ``algMLDSA65`` and ``algMLDSA87`` are the quantum-resistant algorithms Swift WebAuthn verifies.
     public var isQuantumResistant: Bool {
         // Deliberately exhaustive: adding a case should force a decision here.
         switch self {
@@ -25,6 +25,8 @@ extension COSEAlgorithmIdentifier {
             .algRS1, .algRS256, .algRS384, .algRS512,
             .algPS256, .algPS384, .algPS512:
             return false
+        case .algMLDSA65, .algMLDSA87:
+            return true
         }
     }
 
@@ -40,7 +42,8 @@ extension COSEAlgorithmIdentifier {
             return true
         case .algES256, .algES384, .algES512,
             .algRS256, .algRS384, .algRS512,
-            .algPS256, .algPS384, .algPS512:
+            .algPS256, .algPS384, .algPS512,
+            .algMLDSA65, .algMLDSA87:
             return false
         }
     }
@@ -63,9 +66,9 @@ extension Set where Element == COSEAlgorithmIdentifier {
     /// an algorithm on upgrade. For the same reason, an algorithm stays in this set even if it is later deprecated:
     /// build policies as `.quantumResistant.subtracting(.deprecated)` so that deprecation takes effect.
     ///
-    /// - Important: The set is currently empty, because the library does not yet verify any post-quantum algorithm.
-    ///   A policy that accepts only `.quantumResistant` therefore rejects every credential today. Combine it with the
-    ///   classical algorithms you still accept, for example `.quantumResistant.union([.algES256])`.
+    /// - Important: No authenticator in general use creates ML-DSA credentials yet, so a policy that accepts only
+    ///   `.quantumResistant` rejects practically every credential today. Combine it with the classical algorithms you
+    ///   still accept, for example `.quantumResistant.union([.algES256])`.
     public static var quantumResistant: Self {
         Set(COSEAlgorithmIdentifier.allCases.filter(\.isQuantumResistant))
     }

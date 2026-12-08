@@ -31,6 +31,7 @@ enum CredentialPublicKey: Sendable {
     case okp(OKPPublicKey)
     case ec2(EC2PublicKey)
     case rsa(RSAPublicKeyData)
+    case akp(AKPPublicKey)
 
     var key: any PublicKey {
         switch self {
@@ -39,6 +40,8 @@ enum CredentialPublicKey: Sendable {
         case .ec2(let key):
             return key
         case .rsa(let key):
+            return key
+        case .akp(let key):
             return key
         }
     }
@@ -81,12 +84,18 @@ enum CredentialPublicKey: Sendable {
             throw WebAuthnError.unsupportedCOSEAlgorithm
         }
 
-        // Currently we only support elliptic curve algorithms
+        // The key type and the algorithm must agree. Otherwise a key could declare an algorithm it can never be
+        // verified with, and a classical key that declared ML-DSA would be reported as quantum-resistant.
         switch keyType {
         case .ellipticKey:
+            guard algorithm.keyType == keyType else { throw WebAuthnError.unsupportedCOSEAlgorithmForEC2PublicKey }
             self = try .ec2(EC2PublicKey(publicKeyObject: publicKeyObject, algorithm: algorithm))
         case .rsaKey:
+            guard algorithm.keyType == keyType else { throw WebAuthnError.unsupportedCOSEAlgorithmForRSAPublicKey }
             self = try .rsa(RSAPublicKeyData(publicKeyObject: publicKeyObject, algorithm: algorithm))
+        case .algorithmKeyPair:
+            guard algorithm.keyType == keyType else { throw WebAuthnError.unsupportedCOSEAlgorithmForAKPPublicKey }
+            self = try .akp(AKPPublicKey(publicKeyObject: publicKeyObject, algorithm: algorithm))
         case .octetKey:
             // self = try .okp(OKPPublicKey(publicKeyObject: publicKeyObject, algorithm: algorithm))
             throw WebAuthnError.unsupported
@@ -248,8 +257,77 @@ struct RSAPublicKeyData: PublicKey, Sendable {
             signatureIsValid = try isValid(SHA384.hash(data: data), padding: .PSS)
         case .algPS512:
             signatureIsValid = try isValid(SHA512.hash(data: data), padding: .PSS)
-        case .algES256, .algES384, .algES512:
+        case .algES256, .algES384, .algES512, .algMLDSA65, .algMLDSA87:
             throw WebAuthnError.unsupportedCOSEAlgorithmForRSAPublicKey
+        }
+
+        guard signatureIsValid else { throw WebAuthnError.invalidSignature }
+    }
+}
+
+/// An Algorithm Key Pair (AKP) public key: the COSE key type of ML-DSA (RFC 9964), whose format is defined by the
+/// algorithm alone.
+struct AKPPublicKey: PublicKey, Sendable {
+    let algorithm: COSEAlgorithmIdentifier
+    /// The public key in the encoding its algorithm defines. For ML-DSA that is the FIPS 204 `pk`.
+    let publicKey: [UInt8]
+
+    /// Whether this operating system version can verify ML-DSA signatures.
+    ///
+    /// On Apple platforms swift-crypto's ML-DSA is CryptoKit's, which needs the 26 releases. Elsewhere swift-crypto
+    /// brings its own implementation.
+    static var isMLDSAAvailable: Bool {
+        if #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, macCatalyst 26.0, visionOS 26.0, *) {
+            return true
+        }
+        return false
+    }
+
+    init(publicKeyObject: CBOR, algorithm: COSEAlgorithmIdentifier) throws(WebAuthnError) {
+        self.algorithm = algorithm
+
+        // The lengths are FIPS 204's, table 2. Deliberately exhaustive: adding a case should force a decision here.
+        let publicKeyLength: Int
+        switch algorithm {
+        case .algMLDSA65:
+            publicKeyLength = 1952
+        case .algMLDSA87:
+            publicKeyLength = 2592
+        case .algES256, .algES384, .algES512,
+            .algRS1, .algRS256, .algRS384, .algRS512,
+            .algPS256, .algPS384, .algPS512:
+            throw .unsupportedCOSEAlgorithmForAKPPublicKey
+        }
+
+        guard let publicKeyRaw = publicKeyObject[COSEKey.pub.cbor],
+            case .byteString(let publicKeyBytes) = publicKeyRaw,
+            publicKeyBytes.count == publicKeyLength
+        else {
+            throw .invalidAKPPublicKey
+        }
+        publicKey = publicKeyBytes
+
+        // Refuse the key where it could not be verified, so that it can't be registered there either.
+        guard Self.isMLDSAAvailable else { throw .algorithmUnavailableOnThisPlatform }
+    }
+
+    func verify(signature: some DataProtocol, data: some DataProtocol) throws {
+        guard #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, macCatalyst 26.0, visionOS 26.0, *) else {
+            throw WebAuthnError.algorithmUnavailableOnThisPlatform
+        }
+
+        // WebAuthn signs `authenticatorData || SHA-256(clientDataJSON)` with pure ML-DSA and an empty context
+        // (RFC 9964 §2), which is what `isValidSignature(_:for:)` verifies.
+        let signatureIsValid: Bool
+        switch algorithm {
+        case .algMLDSA65:
+            signatureIsValid = try MLDSA65.PublicKey(rawRepresentation: publicKey).isValidSignature(signature, for: data)
+        case .algMLDSA87:
+            signatureIsValid = try MLDSA87.PublicKey(rawRepresentation: publicKey).isValidSignature(signature, for: data)
+        case .algES256, .algES384, .algES512,
+            .algRS1, .algRS256, .algRS384, .algRS512,
+            .algPS256, .algPS384, .algPS512:
+            throw WebAuthnError.unsupportedCOSEAlgorithmForAKPPublicKey
         }
 
         guard signatureIsValid else { throw WebAuthnError.invalidSignature }
