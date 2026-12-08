@@ -70,6 +70,11 @@ public enum WebAuthnError: Error, Hashable, Sendable {
     case unsupportedCOSEAlgorithm
     case unsupportedCOSEAlgorithmForEC2PublicKey
     case invalidModulus
+    /// The credential's RSA public key has a modulus shorter than 2048 bits.
+    ///
+    /// Thrown when the key is parsed, so a credential with such a key can neither be registered nor used to
+    /// authenticate.
+    case rsaModulusTooSmall
     case invalidExponent
     case unsupportedCOSEAlgorithmForRSAPublicKey
     case unsupported

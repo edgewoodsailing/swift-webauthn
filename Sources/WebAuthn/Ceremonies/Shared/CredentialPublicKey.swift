@@ -185,6 +185,13 @@ struct RSAPublicKeyData: PublicKey, Sendable {
 
     var rawRepresentation: [UInt8] { n + e }
 
+    /// The shortest modulus accepted, in bits.
+    ///
+    /// NIST SP 800-131A disallows generating signatures with a shorter RSA key. The check is made here, when the key
+    /// is parsed, so that it covers registration as well as authentication, and does not depend on which version of
+    /// swift-crypto is in use: before 4.5.2 it accepts a modulus as short as 512 bits.
+    static let minimumModulusBitCount = 2048
+
     init(publicKeyObject: CBOR, algorithm: COSEAlgorithmIdentifier) throws(WebAuthnError) {
         self.algorithm = algorithm
 
@@ -192,6 +199,9 @@ struct RSAPublicKeyData: PublicKey, Sendable {
             case .byteString(let nBytes) = nRaw
         else {
             throw .invalidModulus
+        }
+        guard Self.significantBitCount(of: nBytes) >= Self.minimumModulusBitCount else {
+            throw .rsaModulusTooSmall
         }
         n = nBytes
 
@@ -201,6 +211,12 @@ struct RSAPublicKeyData: PublicKey, Sendable {
             throw .invalidExponent
         }
         e = eBytes
+    }
+
+    /// The length in bits of a big-endian unsigned integer, not counting leading zeros.
+    static func significantBitCount(of bigEndianBytes: [UInt8]) -> Int {
+        guard let firstNonZero = bigEndianBytes.firstIndex(where: { $0 != 0 }) else { return 0 }
+        return (bigEndianBytes.count - firstNonZero) * 8 - bigEndianBytes[firstNonZero].leadingZeroBitCount
     }
 
     func verify(signature: some DataProtocol, data: some DataProtocol) throws {

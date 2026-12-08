@@ -482,6 +482,24 @@ struct WebAuthnManagerRegistrationTests {
     }
 
     @Test
+    func finishRegistrationRejectsAnRSAKeyShorterThan2048Bits() async throws {
+        let authData = TestKeyConfiguration.rsa.authDataBuilder
+            .attestedCredData(
+                credentialPublicKey: CredentialPublicKeyTests.rsaKey(
+                    modulus: CredentialPublicKeyTests.realRSAModulusOf1024Bits
+                )
+            )
+            .noExtensionData()
+        let attestationObject = TestKeyConfiguration.rsa.attestationObjectBuilder
+            .authData(authData)
+            .build()
+            .cborEncoded
+        await #expect(throws: WebAuthnError.rsaModulusTooSmall) {
+            try await finishRegistration(attestationObject: attestationObject)
+        }
+    }
+
+    @Test
     func finishRegistrationRejectsRS1ByDefault() async throws {
         let attestationObject = rs1AttestationObject()
         await #expect(throws: WebAuthnError.unsupportedCredentialPublicKeyAlgorithm) {

@@ -325,6 +325,23 @@ struct WebAuthnManagerAuthenticationTests {
         }
     }
 
+    /// A stored RSA key under 2048 bits is refused by this library, with its own error, whatever swift-crypto would
+    /// have made of the key. The signature is never looked at, so any bytes will do.
+    @Test
+    func finishAuthenticationRejectsAnRSAKeyShorterThan2048Bits() throws {
+        let assertion = try signedAssertion(keyConfiguration: .rsa)
+        #expect(throws: WebAuthnError.rsaModulusTooSmall) {
+            try finishAuthentication(
+                clientDataJSON: assertion.clientData,
+                authenticatorData: assertion.authenticatorData,
+                signature: assertion.signature,
+                credentialPublicKey: CredentialPublicKeyTests.rsaKey(
+                    modulus: CredentialPublicKeyTests.realRSAModulusOf1024Bits
+                )
+            )
+        }
+    }
+
     @Test(arguments: [TestKeyConfiguration.ecdsa, TestKeyConfiguration.rsa])
     func finishAuthenticationFailsIfSignatureIsInvalid(keyConfiguration: TestKeyConfiguration) throws {
         let assertion = try signedAssertion(keyConfiguration: keyConfiguration)
