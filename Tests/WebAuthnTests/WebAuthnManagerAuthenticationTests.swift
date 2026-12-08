@@ -283,21 +283,45 @@ struct WebAuthnManagerAuthenticationTests {
         }
     }
 
-    @Test
-    func finishAuthenticationLetsRS1PastThePolicyWhenExplicitlyAllowed() throws {
-        let rs1PublicKey = TestCredentialPublicKeyBuilder().validMockRSA().alg(.algRS1).buildAsByteArray()
-        let assertion = try signedAssertion(keyConfiguration: .rsa)
-        // Only the policy is under test: whether the signature then verifies depends on how RS1 is hashed.
-        do {
-            _ = try finishAuthentication(
+    // MARK: - RSA digests
+
+    static let rsaAlgorithms: [COSEAlgorithmIdentifier] = [
+        .algRS1, .algRS256, .algRS384, .algRS512,
+        .algPS256, .algPS384, .algPS512,
+    ]
+
+    /// Each RSA algorithm authenticates when the authenticator signs with that algorithm's own digest. This covers
+    /// RS1 too, which is refused by default and so has to be allowed explicitly.
+    @Test(arguments: rsaAlgorithms)
+    func finishAuthenticationSucceedsForEveryRSAAlgorithm(algorithm: COSEAlgorithmIdentifier) throws {
+        let assertion = try signedAssertion(rsaSigningAlgorithm: algorithm)
+        let verified = try finishAuthentication(
+            clientDataJSON: assertion.clientData,
+            authenticatorData: assertion.authenticatorData,
+            signature: assertion.signature,
+            credentialPublicKey: TestCredentialPublicKeyBuilder().validMockRSA().alg(algorithm).buildAsByteArray(),
+            allowedAlgorithms: [algorithm]
+        )
+        #expect(verified.algorithm == algorithm)
+    }
+
+    /// The digest comes from the credential's algorithm, not from the signature: a signature made with another
+    /// algorithm's digest or padding is invalid, although the RSA key is the same.
+    @Test(arguments: rsaAlgorithms, rsaAlgorithms)
+    func finishAuthenticationRejectsASignatureMadeWithAnotherRSAAlgorithm(
+        declared: COSEAlgorithmIdentifier,
+        signedWith: COSEAlgorithmIdentifier
+    ) throws {
+        guard declared != signedWith else { return }
+        let assertion = try signedAssertion(rsaSigningAlgorithm: signedWith)
+        #expect(throws: WebAuthnError.invalidSignature) {
+            try finishAuthentication(
                 clientDataJSON: assertion.clientData,
                 authenticatorData: assertion.authenticatorData,
                 signature: assertion.signature,
-                credentialPublicKey: rs1PublicKey,
-                allowedAlgorithms: [.algRS1]
+                credentialPublicKey: TestCredentialPublicKeyBuilder().validMockRSA().alg(declared).buildAsByteArray(),
+                allowedAlgorithms: [declared]
             )
-        } catch {
-            #expect(error as? WebAuthnError != .credentialAlgorithmNotAllowed)
         }
     }
 
@@ -359,6 +383,23 @@ struct WebAuthnManagerAuthenticationTests {
         let signatureBase = Data(authenticatorData) + SHA256.hash(data: clientData)
         let signature = try keyConfiguration.signer.sign(data: signatureBase)
         return (authenticatorData, clientData, [UInt8](signature))
+    }
+
+    /// A valid assertion signed by the test RSA key as an authenticator using `algorithm` would sign it.
+    private func signedAssertion(
+        rsaSigningAlgorithm algorithm: COSEAlgorithmIdentifier
+    ) throws -> (authenticatorData: [UInt8], clientData: [UInt8], signature: [UInt8]) {
+        let authenticatorData = TestAuthDataBuilder()
+            .validAuthenticationMock()
+            .counter([0, 0, 0, 1])
+            .build()
+            .byteArrayRepresentation
+        // Encode the client data once: re-encoding can reorder keys and invalidate the signature.
+        let clientData = TestClientDataJSON(type: "webauthn.get").jsonBytes
+        // The client data hash is always SHA-256 (WebAuthn §7.2); only the signature's own digest varies.
+        let signatureBase = Data(authenticatorData) + SHA256.hash(data: clientData)
+        let signature = try TestRSAKeyPair.sign(data: signatureBase, algorithm: algorithm)
+        return (authenticatorData, clientData, signature)
     }
 
     /// Using the default parameters `finishAuthentication` should succeed.

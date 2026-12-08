@@ -206,19 +206,37 @@ struct RSAPublicKeyData: PublicKey, Sendable {
     func verify(signature: some DataProtocol, data: some DataProtocol) throws {
         let rsaSignature = _RSA.Signing.RSASignature(rawRepresentation: signature)
 
-        var rsaPadding: _RSA.Signing.Padding
+        // Each algorithm names its own digest, so hash here and verify the digest. The overloads of
+        // `isValidSignature` that take the message always hash it with SHA-256, whatever the padding.
+        func isValid(_ digest: some Digest, padding: _RSA.Signing.Padding) throws -> Bool {
+            try _RSA.Signing.PublicKey(n: n, e: e).isValidSignature(rsaSignature, for: digest, padding: padding)
+        }
+
+        // With `.PSS`, swift-crypto uses the digest's hash function for MGF1 too, and a salt as long as the digest.
+        // RFC 8230 §2 requires exactly that of PS256, PS384 and PS512.
+        //
+        // Deliberately exhaustive: adding a case should force a decision here.
+        let signatureIsValid: Bool
         switch algorithm {
-        case .algRS1, .algRS256, .algRS384, .algRS512:
-            rsaPadding = .insecurePKCS1v1_5
-        case .algPS256, .algPS384, .algPS512:
-            rsaPadding = .PSS
-        default:
+        case .algRS1:
+            signatureIsValid = try isValid(Insecure.SHA1.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algRS256:
+            signatureIsValid = try isValid(SHA256.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algRS384:
+            signatureIsValid = try isValid(SHA384.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algRS512:
+            signatureIsValid = try isValid(SHA512.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algPS256:
+            signatureIsValid = try isValid(SHA256.hash(data: data), padding: .PSS)
+        case .algPS384:
+            signatureIsValid = try isValid(SHA384.hash(data: data), padding: .PSS)
+        case .algPS512:
+            signatureIsValid = try isValid(SHA512.hash(data: data), padding: .PSS)
+        case .algES256, .algES384, .algES512:
             throw WebAuthnError.unsupportedCOSEAlgorithmForRSAPublicKey
         }
 
-        let publicKey = try _RSA.Signing.PublicKey(n: n, e: e)
-        guard publicKey.isValidSignature(rsaSignature, for: data, padding: rsaPadding)
-        else { throw WebAuthnError.invalidSignature }
+        guard signatureIsValid else { throw WebAuthnError.invalidSignature }
     }
 }
 

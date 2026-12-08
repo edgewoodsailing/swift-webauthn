@@ -72,6 +72,31 @@ struct TestRSAKeyPair: TestSigner {
         return Array(try privateKey.signature(for: data, padding: _RSA.Signing.Padding.insecurePKCS1v1_5).rawRepresentation)
     }
 
+    /// Signs as an authenticator using `algorithm` would: with that algorithm's digest and padding.
+    static func sign(data: Data, algorithm: COSEAlgorithmIdentifier) throws -> [UInt8] {
+        let privateKey = try _RSA.Signing.PrivateKey(pemRepresentation: privateKeyPEM)
+        let signature: _RSA.Signing.RSASignature
+        switch algorithm {
+        case .algRS1:
+            signature = try privateKey.signature(for: Insecure.SHA1.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algRS256:
+            signature = try privateKey.signature(for: SHA256.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algRS384:
+            signature = try privateKey.signature(for: SHA384.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algRS512:
+            signature = try privateKey.signature(for: SHA512.hash(data: data), padding: .insecurePKCS1v1_5)
+        case .algPS256:
+            signature = try privateKey.signature(for: SHA256.hash(data: data), padding: .PSS)
+        case .algPS384:
+            signature = try privateKey.signature(for: SHA384.hash(data: data), padding: .PSS)
+        case .algPS512:
+            signature = try privateKey.signature(for: SHA512.hash(data: data), padding: .PSS)
+        default:
+            throw WebAuthnError.unsupportedCOSEAlgorithmForRSAPublicKey
+        }
+        return Array(signature.rawRepresentation)
+    }
+
     static var signature: [UInt8] {
         get throws {
             let authenticatorData = TestAuthDataBuilder()
