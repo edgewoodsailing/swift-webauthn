@@ -71,12 +71,11 @@ struct RSASignatureVerificationTests {
         }
     }
 
-    @Test(arguments: [COSEAlgorithmIdentifier.algES256, .algES384, .algES512])
-    func rejectsAnEllipticCurveAlgorithmOnAnRSAKey(algorithm: COSEAlgorithmIdentifier) throws {
-        let signature = try #require(Self.vectors[.algRS256])
-        let publicKey = try Self.publicKey(declaring: algorithm)
+    /// An RSA key can't declare an algorithm of another family. It is refused when parsed, before any signature.
+    @Test(arguments: [COSEAlgorithmIdentifier.algES256, .algES384, .algES512, .algMLDSA65, .algMLDSA87])
+    func rejectsAnotherFamilysAlgorithmOnAnRSAKey(algorithm: COSEAlgorithmIdentifier) throws {
         #expect(throws: WebAuthnError.unsupportedCOSEAlgorithmForRSAPublicKey) {
-            try publicKey.verify(signature: signature, data: Self.message)
+            _ = try Self.publicKey(declaring: algorithm)
         }
     }
 

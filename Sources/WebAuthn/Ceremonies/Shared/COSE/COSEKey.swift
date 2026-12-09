@@ -30,6 +30,9 @@ enum COSEKey: Sendable {
     case e
     // swiftlint:enable identifier_name
 
+    // AKP
+    case pub
+
     var cbor: CBOR {
         var value: Int
         switch self {
@@ -47,6 +50,8 @@ enum COSEKey: Sendable {
             value = -1
         case .e:
             value = -2
+        case .pub:
+            value = -1
         }
         if value < 0 {
             return .negativeInt(UInt64(abs(-1 - value)))

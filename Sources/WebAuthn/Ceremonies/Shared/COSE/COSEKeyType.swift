@@ -25,4 +25,6 @@ enum COSEKeyType: UInt64, RawRepresentable, Sendable {
     case ellipticKey = 2
     /// RSAKey is an RSA Public Key
     case rsaKey = 3
+    /// AlgorithmKeyPair (AKP) is a key whose format the algorithm alone defines, such as ML-DSA (RFC 9964)
+    case algorithmKeyPair = 7
 }

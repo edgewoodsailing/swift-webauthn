@@ -48,6 +48,22 @@ public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codabl
     // /// AlgEdDSA EdDSA
     // case algEdDSA = -8
 
+    /// AlgMLDSA65 ML-DSA-65 (FIPS 204), as registered for COSE by RFC 9964
+    ///
+    /// A post-quantum signature algorithm. Its keys and signatures are much larger than the classical ones: the
+    /// public key is 1,952 bytes and a signature 3,309 bytes, where a P-256 public key is 64 bytes. Before
+    /// accepting it, check that your credential store and your request size limits have room.
+    ///
+    /// It is not in `[PublicKeyCredentialParameters].supported`, so a Relying Party has to ask for it, both at
+    /// registration and in the `allowedAlgorithms` of authentication. On Apple platforms it needs macOS 26, iOS 26,
+    /// tvOS 26, watchOS 26 or visionOS 26; on anything older a credential that uses it is refused with
+    /// ``WebAuthnError/algorithmUnavailableOnThisPlatform``.
+    case algMLDSA65 = -49
+    /// AlgMLDSA87 ML-DSA-87 (FIPS 204), as registered for COSE by RFC 9964
+    ///
+    /// As ``algMLDSA65``, at a higher security level: the public key is 2,592 bytes and a signature 4,627 bytes.
+    case algMLDSA87 = -50
+
     func hashAndCompare(data: Data, to compareHash: Data) -> Bool {
         switch self {
         case .algES256, .algRS256, .algPS256:
@@ -58,6 +74,22 @@ public enum COSEAlgorithmIdentifier: Int, RawRepresentable, CaseIterable, Codabl
             return SHA512.hash(data: data) == compareHash
         case .algRS1:
             return Insecure.SHA1.hash(data: data) == compareHash
+        case .algMLDSA65, .algMLDSA87:
+            // ML-DSA signs the message itself, so no digest belongs to the algorithm.
+            return false
+        }
+    }
+
+    /// The COSE key type a credential public key must have to use this algorithm.
+    var keyType: COSEKeyType {
+        // Deliberately exhaustive: adding a case should force a decision here.
+        switch self {
+        case .algES256, .algES384, .algES512:
+            return .ellipticKey
+        case .algRS1, .algRS256, .algRS384, .algRS512, .algPS256, .algPS384, .algPS512:
+            return .rsaKey
+        case .algMLDSA65, .algMLDSA87:
+            return .algorithmKeyPair
         }
     }
 }
